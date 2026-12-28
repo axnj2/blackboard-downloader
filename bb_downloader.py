@@ -129,22 +129,25 @@ def _safe(name):
     return re.sub(r'[<>:"/\\|?*]', "_", name).strip()
 
 
-def pick_term(term_map):
+def pick_term(term_map, take_all_terms):
     """Interactive term picker. Returns list of selected courses."""
-    terms = sorted(term_map.keys())
-    print("\nAvailable terms:")
-    for i, t in enumerate(terms, 1):
-        print(f"  [{i}] {t}  ({len(term_map[t])} courses)")
-    print("  [0] All terms")
+    all_courses = [c for courses in term_map.values() for c in courses]
+    if take_all_terms:
+        return all_courses
+    else:
+        terms = sorted(term_map.keys())
+        print("\nAvailable terms:")
+        for i, t in enumerate(terms, 1):
+            print(f"  [{i}] {t}  ({len(term_map[t])} courses)")
+        print("  [0] All terms")
 
-    while True:
-        raw = input("\nSelect term number: ").strip()
-        if raw == "0":
-            all_courses = [c for courses in term_map.values() for c in courses]
-            return all_courses
-        if raw.isdigit() and 1 <= int(raw) <= len(terms):
-            return term_map[terms[int(raw) - 1]]
-        print("  Invalid input, try again.")
+        while True:
+            raw = input("\nSelect term number: ").strip()
+            if raw == "0":
+                return all_courses
+            if raw.isdigit() and 1 <= int(raw) <= len(terms):
+                return term_map[terms[int(raw) - 1]]
+            print("  Invalid input, try again.")
 
 
 def pick_courses(courses):
@@ -404,6 +407,11 @@ Examples:
         help="Course names or IDs to download (substring match, case-insensitive), accepts 'all' for all courses"
              "Skips the interactive course picker. Example: --courses CSU33012 'Machine Learning'"
     )
+    parser.add_argument(
+        "--all-terms",
+        action='store_true',
+        help="Set this flag to download all the terms without prompting"
+    )
     return parser.parse_args()
 
 
@@ -460,7 +468,8 @@ def main():
             print("No courses found.")
             return
 
-        courses = pick_term(term_map)
+        print(args.all_terms)
+        courses = pick_term(term_map, args.all_terms)
         if args.courses:
             if args.courses[0] == "all":
                 pass
