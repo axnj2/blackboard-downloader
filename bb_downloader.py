@@ -348,6 +348,9 @@ def download_file(session, url, dest_path: Path):
     if dest_path.exists():
         print(f"    skip (exists): {dest_path.name}")
         return False
+    if "mailto:" in url:
+        print(f"    skipping email-adress")
+        return False
 
     resp = session.get(url, stream=True, allow_redirects=True)
     if resp.status_code != 200:
