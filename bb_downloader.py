@@ -243,7 +243,7 @@ def get_top_level_sections(session, base_url, course_id):
     return sections
 
 
-def collect_files_recursive(session, base_url, course_id, item_id, extensions):
+def collect_files_recursive(session, base_url, course_id, item_id, extensions, excluded_extensions):
     """
     Recursively collect all downloadable files under item_id.
     Returns list of {"url": ..., "filename": ..., "rel_path": [folder, subfolder, ...]}
@@ -256,7 +256,7 @@ def collect_files_recursive(session, base_url, course_id, item_id, extensions):
         detail_resp = session.get(f"{base_url}/learn/api/public/v1/courses/{course_id}/contents/{node_id}")
         if detail_resp.status_code == 200:
             body = detail_resp.json().get("body", "")
-            for f in _extract_from_body(body, base_url, extensions):
+            for f in _extract_from_body(body, base_url, extensions, excluded_extensions):
                 f["rel_path"] = list(rel_path)
                 files.append(f)
 
@@ -266,7 +266,7 @@ def collect_files_recursive(session, base_url, course_id, item_id, extensions):
             for att in att_resp.json().get("results", []):
                 filename = att.get("fileName", "")
                 mime = att.get("mimeType", "")
-                if _matches(filename, mime, extensions):
+                if _matches(filename, mime, extensions, excluded_extensions):
                     dl_url = (
                         f"{base_url}/learn/api/public/v1/courses/{course_id}"
                         f"/contents/{node_id}/attachments/{att['id']}/download"
@@ -293,7 +293,7 @@ def collect_files_recursive(session, base_url, course_id, item_id, extensions):
     return files
 
 
-def _extract_from_body(body, base_url, extensions):
+def _extract_from_body(body, base_url, extensions, excluded_extensions):
     """Parse Blackboard body HTML for file links (data-bbfile and plain hrefs)."""
     if not body:
         return []
@@ -308,7 +308,7 @@ def _extract_from_body(body, base_url, extensions):
                 filename = info.get("displayName") or info.get("linkName", "")
                 mime = info.get("mimeType", "")
                 url = info.get("resourceUrl") or a.get("href", "")
-                if url and _matches(filename, mime, extensions):
+                if url and _matches(filename, mime, extensions, excluded_extensions):
                     files.append({"url": url, "filename": filename})
             except (json.JSONDecodeError, AttributeError):
                 pass
@@ -318,15 +318,18 @@ def _extract_from_body(body, base_url, extensions):
         if not href:
             continue
         filename = unquote(urlparse(href).path.split("/")[-1])
-        if _matches(filename, "", extensions):
+        if _matches(filename, "", extensions, excluded_extensions):
             files.append({"url": urljoin(base_url, href), "filename": filename})
 
     return files
 
 
-def _matches(filename, mime, extensions):
+def _matches(filename, mime, extensions, excluded_extensions):
     """Check if a file matches the requested extensions."""
     ext = Path(filename).suffix.lower()
+    if excluded_extensions and ext in excluded_extensions:
+        return False
+    
     if extensions is None:
         return bool(ext or mime)
     if ext in extensions:
@@ -404,6 +407,12 @@ Examples:
         help="File extensions to download, e.g. --ext .pdf .pptx .docx (default: all)"
     )
     parser.add_argument(
+        "--exclude-ext",
+        nargs="+",
+        default=None,
+        help="File extensions to skip downloading, e.g. --exclude-ext .mp4 .zip (default: None)"
+    )
+    parser.add_argument(
         "--courses",
         nargs="+",
         default=None,
@@ -437,9 +446,14 @@ def main():
     else:
         base_url = prompt_url()
 
+    if args.ext and args.exclude_ext:
+        raise ValueError("Both --ext and --exclude-ext where specified, only use one or the other.")
     extensions = set(args.ext) if args.ext else None
+    excluded_extensions = set(args.exclude_ext) if args.exclude_ext else None
     file_types = ", ".join(sorted(extensions)) if extensions else "all"
     print(f"\nFile types: {file_types}")
+    if excluded_extensions:
+        print(f"Excluded file types {", ".join(sorted(excluded_extensions)) if excluded_extensions else "None"}")
 
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -500,7 +514,7 @@ def main():
             for section in sections:
                 print(f"  /{section['name']}")
                 section_dir = course_dir / section["name"]
-                files = collect_files_recursive(session, base_url, course["id"], section["id"], extensions)
+                files = collect_files_recursive(session, base_url, course["id"], section["id"], extensions, excluded_extensions)
                 for f in files:
                     subdirs = [_safe(p) for p in f.get("rel_path", []) if p]
                     dest = section_dir.joinpath(*subdirs, _safe(f["filename"]))
