@@ -59,7 +59,9 @@ python3 bb_downloader.py \
 | `--url` | Blackboard domain | prompted |
 | `--output` | Download folder | `~/Downloads/Blackboard` |
 | `--ext` | File extensions | all extensions |
+|`--exclude-ext` | Excluded file extensions| None |
 | `--courses` | Course names/IDs to download (substring match). Skips the interactive picker. | prompted |
+| `--all-terms` | Download all the terms without prompting| prompted |
 
 ### Output structure
 
@@ -89,7 +91,7 @@ Blackboard/
 
 - **Re-running is safe** — already downloaded files are skipped
 - **External links are not downloaded** (e.g. files hosted on Google Drive or OneDrive)
-- Tested on Blackboard Learn SaaS (Ultra experience) at Boston University (learn.bu.edu) and Trinity College Dublin (tcd.blackboard.com)
+- Tested on Blackboard Learn SaaS (Ultra experience) at Boston University (learn.bu.edu), Trinity College Dublin (tcd.blackboard.com), and KU Leuven (ultra.edu.kuleuven.cloud) 
 
 ## Contributing
 
