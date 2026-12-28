@@ -401,7 +401,7 @@ Examples:
         "--courses",
         nargs="+",
         default=None,
-        help="Course names or IDs to download (substring match, case-insensitive). "
+        help="Course names or IDs to download (substring match, case-insensitive), accepts 'all' for all courses"
              "Skips the interactive course picker. Example: --courses CSU33012 'Machine Learning'"
     )
     return parser.parse_args()
@@ -462,10 +462,14 @@ def main():
 
         courses = pick_term(term_map)
         if args.courses:
-            courses = filter_courses_by_query(courses, args.courses)
-            if not courses:
-                print("No courses matched --courses filter.")
-                return
+            if args.courses[0] == "all":
+                pass
+            else:
+                courses = filter_courses_by_query(courses, args.courses)
+                if not courses:
+                    print("No courses matched --courses filter.")
+                    return
+
         else:
             courses = pick_courses(courses)
 
